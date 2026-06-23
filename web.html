@@ -36,7 +36,11 @@
     .people-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
     .labels,.person-row,.achievement-row { display:grid; gap:8px; align-items:center; }
     .labels { margin-bottom:6px; color:var(--muted); font-size:13px; font-weight:800; }
-    .person-cols { grid-template-columns:92px 52px 52px 52px 52px 66px 68px 76px minmax(126px,1fr) 34px; min-width:830px; }
+    .person-cols { grid-template-columns:92px 46px 54px 46px 54px 62px 68px 76px minmax(126px,1fr) 34px; min-width:800px; }
+    .person-row input[data-person="startHour"],
+    .person-row input[data-person="endHour"],
+    .person-row select[data-person="startMinute"],
+    .person-row select[data-person="endMinute"] { font-size:14px; padding-left:6px; padding-right:6px; }
     .achievement-cols { grid-template-columns:1fr .8fr .8fr .8fr 34px; }
     .list { display:grid; gap:8px; }
     .panel { margin-top:14px; }
@@ -344,9 +348,9 @@
         row.innerHTML = `
           <input data-person="name" placeholder="${T.name}">
           <input data-person="startHour" type="number" min="0" max="23" placeholder="07">
-          <input data-person="startMinute" type="number" min="0" max="59" placeholder="00">
+          <select data-person="startMinute"><option value="00">00</option><option value="30">30</option></select>
           <input data-person="endHour" type="number" min="0" max="23" placeholder="16">
-          <input data-person="endMinute" type="number" min="0" max="59" placeholder="00">
+          <select data-person="endMinute"><option value="00">00</option><option value="30">30</option></select>
           <input data-person="hours" readonly tabindex="-1" placeholder="${T.auto}">
           <input data-person="bike20" type="number" min="0" placeholder="2.0">
           <input data-person="bike20e" type="number" min="0" placeholder="2.0E">
@@ -456,7 +460,10 @@
     function handleAchievementInput(event) {
       const row = event.target.closest(".achievement-row");
       if (!row) return;
-      state.achievements[Number(row.dataset.index)][event.target.dataset.achievement] = event.target.value;
+      const field = event.target.dataset.achievement;
+      const person = state.achievements[Number(row.dataset.index)];
+      person[field] = field === "hours" ? normalizeAchievementHours(event.target.value) : event.target.value;
+      if (field === "hours") event.target.value = person[field];
       updateOutput();
     }
 
@@ -593,9 +600,18 @@
       return state.achievements
         .filter((person) => person.name.trim() && person.count !== "")
         .map((person) => {
-          const hours = person.hours.trim() ? ` (${person.hours.trim()})` : "";
+          const hoursValue = normalizeAchievementHours(person.hours);
+          const hours = hoursValue ? ` (${hoursValue})` : "";
           return `${person.name.trim()}: ${person.count}/${person.count}${hours}`;
         });
+    }
+
+    function normalizeAchievementHours(value) {
+      const text = String(value || "").trim();
+      if (!text) return "";
+      const numberOnly = text.match(/^(\d+(?:\.\d+)?)$/);
+      if (numberOnly) return `${numberOnly[1]}hr`;
+      return text;
     }
 
     function updateOutput() {
@@ -603,10 +619,8 @@
       const achievements = formatAchievements();
       lines.push(T.achievement + (state.achievementRate !== "" ? state.achievementRate : "") + "%");
       achievements.forEach((line) => lines.push(line));
-      lines.push("");
       if ($("extraNotes").value.trim()) {
         lines.push("--------------------------------");
-        lines.push("");
         lines.push($("extraNotes").value.trim());
         lines.push("-------------------------------------");
       }
