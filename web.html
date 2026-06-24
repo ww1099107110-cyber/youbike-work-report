@@ -27,11 +27,18 @@
     .input-panel,.output-panel { min-width:0; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:clamp(12px,2vw,18px); }
     .output-panel { position:sticky; top:16px; }
     .section-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
-    .factory-list { display:grid; gap:14px; }
+    .factory-list { display:grid; gap:10px; }
     .card { border:1px solid var(--line); border-radius:8px; padding:16px; background:#fbfcfd; }
     .factory-title { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
     .factory-total { display:inline-flex; align-items:center; min-height:32px; padding:0 10px; border-radius:6px; background:var(--soft); color:#075f54; font-weight:800; }
-    .metric-grid { display:grid; grid-template-columns:repeat(5,minmax(120px,1fr)); gap:10px; overflow-x:auto; padding-bottom:2px; }
+    .factory-card { padding:8px 10px; border-bottom:1px solid var(--line); }
+    .factory-card:last-child { border-bottom:0; }
+    .factory-card .factory-title { margin-bottom:6px; }
+    .factory-card h3 { font-size:15px; }
+    .factory-card .factory-total { min-height:26px; padding:0 8px; font-size:13px; }
+    .metric-grid { display:grid; grid-template-columns:repeat(4,minmax(82px,1fr)); gap:6px; }
+    .metric-grid label { gap:3px; font-size:12px; }
+    .metric-grid input { min-height:30px; padding:4px 7px; font-size:14px; }
     .people-block { margin-top:16px; overflow-x:auto; padding-bottom:2px; }
     .people-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
     .labels,.person-row,.achievement-row { display:grid; gap:8px; align-items:center; }
@@ -43,6 +50,12 @@
     .person-row input[data-person="endHour"],
     .person-row select[data-person="startMinute"],
     .person-row select[data-person="endMinute"] { font-size:14px; padding-left:6px; padding-right:6px; }
+    .repair-cols { grid-template-columns:72px 92px 46px 54px 46px 54px 62px 68px 76px minmax(126px,1fr) 34px; min-width:870px; }
+    .repair-row { display:grid; grid-template-columns:72px 92px 46px 54px 46px 54px 62px 68px 76px minmax(126px,1fr) 34px; min-width:870px; gap:8px; align-items:center; }
+    .repair-row input[data-person="startHour"],
+    .repair-row input[data-person="endHour"],
+    .repair-row select[data-person="startMinute"],
+    .repair-row select[data-person="endMinute"] { font-size:14px; padding-left:6px; padding-right:6px; }
     .achievement-cols { grid-template-columns:1fr .8fr .8fr .8fr 34px; }
     .list { display:grid; gap:8px; }
     .panel { margin-top:14px; }
@@ -54,8 +67,8 @@
     #output { min-height:760px; font-family:"Microsoft JhengHei","Noto Sans TC",monospace; white-space:pre; font-size:15px; }
     #copyStatus { min-height:22px; margin-top:8px; color:#075f54; font-size:14px; font-weight:800; }
     @media (max-width:1240px) { .workspace { grid-template-columns:1fr; } .output-panel { position:static; } #output { min-height:560px; } }
-    @media (max-width:960px) { .metric-grid { grid-template-columns:1fr 1fr; } .achievement-row { grid-template-columns:1fr 1fr; padding:10px; border:1px solid var(--line); border-radius:8px; background:#fff; } .achievement-row .remove { width:100%; } }
-    @media (max-width:620px) { .topbar { align-items:stretch; flex-direction:column; } .metric-grid { grid-template-columns:repeat(5,132px); } .achievement-row { grid-template-columns:1fr; } #output { min-height:480px; font-size:14px; } }
+    @media (max-width:960px) { .achievement-row { grid-template-columns:1fr 1fr; padding:10px; border:1px solid var(--line); border-radius:8px; background:#fff; } .achievement-row .remove { width:100%; } }
+    @media (max-width:620px) { .topbar { align-items:stretch; flex-direction:column; } .achievement-row { grid-template-columns:1fr; } #output { min-height:480px; font-size:14px; } }
   </style>
 </head>
 <body>
@@ -75,7 +88,23 @@
           <h2 id="dailyTitle"></h2>
           <button id="saveState" class="icon" type="button" title="Save">&#128190;</button>
         </div>
-        <div id="factoryForms" class="factory-list"></div>
+        <section class="card panel">
+          <div id="factoryForms" class="factory-list"></div>
+          <label style="margin-top:12px;"><span id="outsideFaultsLabel"></span><input id="outsideFaults" type="number" min="0" inputmode="numeric"></label>
+        </section>
+        <section class="card panel">
+          <div class="people-head">
+            <h2 id="repairPeopleTitle"></h2>
+            <div>
+              <button id="clearAllWork" class="icon" type="button" title="Clear">↺</button>
+              <button id="addRepairPerson" class="icon" type="button">+</button>
+            </div>
+          </div>
+          <div class="people-block">
+            <div class="labels repair-cols" id="repairLabels"></div>
+            <div id="repairRows" class="list"></div>
+          </div>
+        </section>
         <section class="card panel">
           <div class="section-head">
             <h2 id="achievementTitle"></h2>
@@ -121,7 +150,11 @@
       fixedInside: "\u4eca\u65e5\u5ee0\u5167\u5df2\u7dad\u4fee\u6578",
       outsideFaults: "\u5ee0\u5916\u6545\u969c\u8eca\u8f1b\u7e3d\u6578",
       newFaults: "\u81ea\u52d5\u65b0\u589e\u6545\u969c\u8eca\u6578",
+      outputNewFaults: "\u65b0\u589e\u6545\u969c\u8eca\u6578",
+      repairReport: "\u7dad\u4fee\u5de5\u91cf\u56de\u5831\uff1a",
       peopleWork: "\u4eba\u54e1\u5de5\u91cf",
+      repairPeople: "\u7dad\u4fee\u540c\u4ec1\u5de5\u91cf",
+      location: "\u5ee0\u5340",
       addPerson: "\u65b0\u589e\u4eba\u54e1",
       clearWork: "\u6e05\u9664\u672c\u5ee0\u6240\u6709 2.0 / 2.0E \u7dad\u4fee\u6578",
       name: "\u59d3\u540d",
@@ -148,27 +181,21 @@
     const STORAGE_KEY = "youbike-work-report-web-v2";
 
     const factories = ["\u5f8c\u9f8d", "\u82d1\u88e1", "\u982d\u4efd"];
-    const defaultPeople = {
-      "\u5f8c\u9f8d": [
-        { name: "\u85b0\u5b09", startHour: "07", startMinute: "00", endHour: "16", endMinute: "00" },
-        { name: "\u4f69\u7487", startHour: "07", startMinute: "00", endHour: "16", endMinute: "00" },
-        { name: "\u5f65\u928d", startHour: "14", startMinute: "00", endHour: "16", endMinute: "30" }
-      ],
-      "\u82d1\u88e1": [
-        { name: "\u6b63\u5bcc", startHour: "14", startMinute: "30", endHour: "16", endMinute: "30" },
-        { name: "\u51a0\u5ef7", startHour: "14", startMinute: "30", endHour: "16", endMinute: "30" },
-        { name: "\u5fe0\u7d18", startHour: "14", startMinute: "30", endHour: "16", endMinute: "30" }
-      ],
-      "\u982d\u4efd": [
-        { name: "\u661f\u8c6a", startHour: "13", startMinute: "30", endHour: "15", endMinute: "30" },
-        { name: "\u99a5\u8c6a", startHour: "14", startMinute: "00", endHour: "16", endMinute: "30" },
-        { name: "\u5efa\u6c76", startHour: "13", startMinute: "30", endHour: "16", endMinute: "30" },
-        { name: "\u5b97\u8ed2", startHour: "13", startMinute: "00", endHour: "16", endMinute: "30" }
-      ]
-    };
+    const defaultPeople = [
+      { factory: "\u5f8c\u9f8d", name: "\u85b0\u5b09", startHour: "07", startMinute: "00", endHour: "16", endMinute: "00" },
+      { factory: "\u5f8c\u9f8d", name: "\u4f69\u7487", startHour: "07", startMinute: "00", endHour: "16", endMinute: "00" },
+      { factory: "\u5f8c\u9f8d", name: "\u5f65\u928d", startHour: "14", startMinute: "00", endHour: "16", endMinute: "30" },
+      { factory: "\u82d1\u88e1", name: "\u6b63\u5bcc", startHour: "14", startMinute: "30", endHour: "16", endMinute: "30" },
+      { factory: "\u82d1\u88e1", name: "\u51a0\u5ef7", startHour: "14", startMinute: "30", endHour: "16", endMinute: "30" },
+      { factory: "\u82d1\u88e1", name: "\u5fe0\u7d18", startHour: "14", startMinute: "30", endHour: "16", endMinute: "30" },
+      { factory: "\u982d\u4efd", name: "\u661f\u8c6a", startHour: "13", startMinute: "30", endHour: "15", endMinute: "30" },
+      { factory: "\u982d\u4efd", name: "\u99a5\u8c6a", startHour: "14", startMinute: "00", endHour: "16", endMinute: "30" },
+      { factory: "\u982d\u4efd", name: "\u5efa\u6c76", startHour: "13", startMinute: "30", endHour: "16", endMinute: "30" },
+      { factory: "\u982d\u4efd", name: "\u5b97\u8ed2", startHour: "13", startMinute: "00", endHour: "16", endMinute: "30" }
+    ];
     const defaultAchievementPeople = ["\u5b97\u749f", "\u6b63\u658c"];
 
-    const state = { factories: {}, achievements: [], achievementRate: "", extraNotes: "" };
+    const state = { factories: {}, people: [], achievements: [], achievementRate: "", extraNotes: "", outsideFaults: "" };
     const $ = (id) => document.getElementById(id);
 
     function initText() {
@@ -177,6 +204,9 @@
       $("dailyTitle").textContent = T.daily;
       $("achievementTitle").textContent = T.achievement;
       $("achievementRateLabel").textContent = T.achievementRate;
+      $("outsideFaultsLabel").textContent = T.outsideFaults;
+      $("repairPeopleTitle").textContent = T.repairPeople;
+      $("repairLabels").innerHTML = `<span>${T.location}</span><span>${T.name}</span><span>${T.startHour}</span><span>${T.startMinute}</span><span>${T.endHour}</span><span>${T.endMinute}</span><span>${T.hours}</span><span>2.0</span><span>2.0E</span><span>${T.note}</span><span></span>`;
       $("extraLabel").textContent = T.extra;
       $("outputTitle").textContent = T.output;
       $("copyOutput").textContent = T.copy;
@@ -184,11 +214,11 @@
     }
 
     function defaultFactory() {
-      return { yesterdayInside: "", newFaults: "", fixedInside: "", outsideFaults: "", insideFaults: "", people: [] };
+      return { yesterdayInside: "", newFaults: "", fixedInside: "", insideFaults: "" };
     }
 
     function defaultPerson(values = {}) {
-      return normalizePerson({ name: "", startHour: "", startMinute: "", endHour: "", endMinute: "", hours: "", bike20: "", bike20e: "", note: "", ...values });
+      return normalizePerson({ factory: factories[0], name: "", startHour: "", startMinute: "", endHour: "", endMinute: "", hours: "", bike20: "", bike20e: "", note: "", ...values });
     }
 
     function normalizePerson(person) {
@@ -214,11 +244,12 @@
       $("reportDate").value = toDateInput(new Date());
       factories.forEach((name) => {
         state.factories[name] = defaultFactory();
-        state.factories[name].people = defaultPeople[name].map((person) => defaultPerson(person));
       });
+      state.people = defaultPeople.map((person) => defaultPerson(person));
       state.achievements = defaultAchievementPeople.map((name) => defaultAchievement({ name }));
       loadSavedState();
       factories.forEach((name) => renderFactory(name));
+      renderRepairPeople();
       renderAchievements();
       syncStaticInputs();
       bindEvents();
@@ -227,10 +258,15 @@
 
     function bindEvents() {
       $("factoryForms").addEventListener("input", handleFactoryInput);
-      $("factoryForms").addEventListener("click", handleFactoryClick);
+      $("repairRows").addEventListener("input", handleRepairInput);
+      $("repairRows").addEventListener("click", handleRepairClick);
       $("achievementRows").addEventListener("input", handleAchievementInput);
       $("achievementRows").addEventListener("click", handleAchievementClick);
       $("reportDate").addEventListener("input", updateOutput);
+      $("outsideFaults").addEventListener("input", () => {
+        state.outsideFaults = $("outsideFaults").value;
+        updateOutput();
+      });
       $("extraNotes").addEventListener("input", () => {
         state.extraNotes = $("extraNotes").value;
         updateOutput();
@@ -241,6 +277,8 @@
       });
       $("copyOutput").addEventListener("click", copyReport);
       $("saveState").addEventListener("click", saveState);
+      $("clearAllWork").addEventListener("click", clearAllWork);
+      $("addRepairPerson").addEventListener("click", () => addRepairPerson());
       $("clearAchievement").addEventListener("click", clearAchievement);
       $("addAchievement").addEventListener("click", () => addAchievement());
     }
@@ -254,15 +292,28 @@
         if (typeof saved.extraNotes === "string") state.extraNotes = saved.extraNotes;
         else if (typeof saved.project === "string") state.extraNotes = saved.project;
         if (typeof saved.achievementRate === "string") state.achievementRate = saved.achievementRate;
+        if (typeof saved.outsideFaults === "string") state.outsideFaults = saved.outsideFaults;
+        else if (saved.factories) {
+          const firstFactoryWithOutside = factories.find((name) => saved.factories[name]?.outsideFaults);
+          if (firstFactoryWithOutside) state.outsideFaults = saved.factories[firstFactoryWithOutside].outsideFaults;
+        }
         if (saved.factories) {
+          const migratedPeople = [];
           factories.forEach((name) => {
             if (!saved.factories[name]) return;
             state.factories[name] = {
               ...defaultFactory(),
-              ...saved.factories[name],
-              people: (saved.factories[name].people || []).map((person) => defaultPerson(person))
+              ...saved.factories[name]
             };
+            delete state.factories[name].people;
+            if (Array.isArray(saved.factories[name].people)) {
+              saved.factories[name].people.forEach((person) => migratedPeople.push(defaultPerson({ ...person, factory: name })));
+            }
           });
+          if (migratedPeople.length) state.people = migratedPeople;
+        }
+        if (Array.isArray(saved.people)) {
+          state.people = saved.people.map((person) => defaultPerson(person));
         }
         if (Array.isArray(saved.achievements)) {
           state.achievements = saved.achievements.map((person) => defaultAchievement(person));
@@ -275,6 +326,7 @@
     function syncStaticInputs() {
       $("extraNotes").value = state.extraNotes;
       $("achievementRate").value = state.achievementRate;
+      $("outsideFaults").value = state.outsideFaults;
     }
 
     function saveState() {
@@ -284,7 +336,9 @@
         reportDate: $("reportDate").value,
         extraNotes: $("extraNotes").value,
         achievementRate: $("achievementRate").value,
+        outsideFaults: $("outsideFaults").value,
         factories: state.factories,
+        people: state.people,
         achievements: state.achievements
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -307,7 +361,7 @@
 
     function renderFactory(name) {
       const article = document.createElement("article");
-      article.className = "card";
+      article.className = "factory-card";
       article.dataset.factory = name;
       article.innerHTML = `
         <div class="factory-title">
@@ -318,23 +372,11 @@
           ${metricInput("yesterdayInside", T.yesterdayInside)}
           ${metricInput("insideFaults", T.insideFaults)}
           ${metricInput("fixedInside", T.fixedInside, true)}
-          ${metricInput("outsideFaults", T.outsideFaults)}
           ${metricInput("newFaults", T.newFaults, true)}
-        </div>
-        <div class="people-block">
-          <div class="people-head">
-            <h4>${T.peopleWork}</h4>
-            <div>
-              <button class="icon clear-work" type="button" title="${T.clearWork}">\u21ba</button>
-              <button class="icon add-person" type="button" title="${T.addPerson}">+</button>
-            </div>
-          </div>
-          <div class="labels person-cols"><span>${T.name}</span><span>${T.startHour}</span><span>${T.startMinute}</span><span>${T.endHour}</span><span>${T.endMinute}</span><span>${T.hours}</span><span>2.0</span><span>2.0E</span><span>${T.note}</span><span></span></div>
-          <div class="people-list list"></div>
         </div>
       `;
       $("factoryForms").appendChild(article);
-      renderPeople(name);
+      updateFactoryTotal(name);
     }
 
     function metricInput(field, label, readonly = false) {
@@ -342,16 +384,15 @@
       return `<label>${label}<input data-field="${field}" type="number" min="0" inputmode="numeric" ${readonlyAttrs}></label>`;
     }
 
-    function renderPeople(factoryName) {
-      const card = getFactoryCard(factoryName);
-      const list = card.querySelector(".people-list");
+    function renderRepairPeople() {
+      const list = $("repairRows");
       list.innerHTML = "";
-      state.factories[factoryName].people.forEach((person, index) => {
+      state.people.forEach((person, index) => {
         const row = document.createElement("div");
-        row.className = "person-row person-cols";
-        row.dataset.factory = factoryName;
+        row.className = "repair-row repair-cols";
         row.dataset.index = String(index);
         row.innerHTML = `
+          <select data-person="factory">${factoryOptions(person.factory)}</select>
           <input data-person="name" placeholder="${T.name}">
           <input data-person="startHour" type="number" min="0" max="23" placeholder="07">
           <select data-person="startMinute"><option value="00">00</option><option value="30">30</option></select>
@@ -366,7 +407,11 @@
         syncPersonRow(row, person);
         list.appendChild(row);
       });
-      updateFactoryTotal(factoryName);
+      factories.forEach(updateFactoryTotal);
+    }
+
+    function factoryOptions(selected) {
+      return factories.map((name) => `<option value="${name}" ${name === selected ? "selected" : ""}>${name}</option>`).join("");
     }
 
     function syncPersonRow(row, person) {
@@ -401,9 +446,10 @@
       return document.querySelector(`[data-factory="${factoryName}"]`);
     }
 
-    function addPerson(factoryName, values = {}) {
-      state.factories[factoryName].people.push(defaultPerson(values));
-      renderPeople(factoryName);
+    function addRepairPerson(values = {}) {
+      state.people.push(defaultPerson(values));
+      renderRepairPeople();
+      updateAllFactoryNumbers();
       updateOutput();
     }
 
@@ -424,20 +470,25 @@
     }
 
     function handleFactoryInput(event) {
-      const card = event.target.closest(".card");
+      const card = event.target.closest("[data-factory]");
       if (!card || !card.dataset.factory) return;
       const factoryName = card.dataset.factory;
       const field = event.target.dataset.field;
-      const personField = event.target.dataset.person;
 
       if (field && field !== "newFaults") {
         state.factories[factoryName][field] = event.target.value;
-        updateFactoryNumbers(factoryName);
+        updateAllFactoryNumbers();
       }
 
+      updateOutput();
+    }
+
+    function handleRepairInput(event) {
+      const personField = event.target.dataset.person;
+      if (!personField) return;
+      const row = event.target.closest(".repair-row");
+      const person = state.people[Number(row.dataset.index)];
       if (personField) {
-        const row = event.target.closest(".person-row");
-        const person = state.factories[factoryName].people[Number(row.dataset.index)];
         person[personField] = event.target.value;
         if (["startHour", "startMinute", "endHour", "endMinute"].includes(personField)) {
           person.hours = calculateWorkHours(person);
@@ -445,32 +496,29 @@
         }
       }
 
-      updateFactoryNumbers(factoryName);
+      updateAllFactoryNumbers();
       updateOutput();
     }
 
-    function handleFactoryClick(event) {
-      const addButton = event.target.closest(".add-person");
-      const clearButton = event.target.closest(".clear-work");
+    function handleRepairClick(event) {
       const removeButton = event.target.closest(".remove-person");
-      if (addButton) addPerson(event.target.closest(".card").dataset.factory);
-      if (clearButton) {
-        const factoryName = event.target.closest(".card").dataset.factory;
-        state.factories[factoryName].people.forEach((person) => {
-          person.bike20 = "";
-          person.bike20e = "";
-        });
-        renderPeople(factoryName);
-        updateFactoryNumbers(factoryName);
-        updateOutput();
-      }
       if (removeButton) {
-        const row = event.target.closest(".person-row");
-        state.factories[row.dataset.factory].people.splice(Number(row.dataset.index), 1);
-        renderPeople(row.dataset.factory);
-        updateFactoryNumbers(row.dataset.factory);
+        const row = event.target.closest(".repair-row");
+        state.people.splice(Number(row.dataset.index), 1);
+        renderRepairPeople();
+        updateAllFactoryNumbers();
         updateOutput();
       }
+    }
+
+    function clearAllWork() {
+      state.people.forEach((person) => {
+        person.bike20 = "";
+        person.bike20e = "";
+      });
+      renderRepairPeople();
+      updateAllFactoryNumbers();
+      updateOutput();
     }
 
     function handleAchievementInput(event) {
@@ -493,34 +541,42 @@
     }
 
     function updateAll() {
+      state.people.forEach((person) => {
+        person.hours = calculateWorkHours(person);
+      });
+      updateAllFactoryNumbers();
       factories.forEach((factoryName) => {
         syncFactoryInputs(factoryName);
-        updateFactoryNumbers(factoryName);
-        state.factories[factoryName].people.forEach((person) => {
-          person.hours = calculateWorkHours(person);
-        });
-        renderPeople(factoryName);
       });
+      renderRepairPeople();
       updateOutput();
     }
 
     function syncFactoryInputs(factoryName) {
       const card = getFactoryCard(factoryName);
       const factory = state.factories[factoryName];
-      ["yesterdayInside", "newFaults", "fixedInside", "outsideFaults", "insideFaults"].forEach((field) => {
+      ["yesterdayInside", "newFaults", "fixedInside", "insideFaults"].forEach((field) => {
         card.querySelector(`[data-field="${field}"]`).value = factory[field];
       });
+    }
+
+    function updateAllFactoryNumbers() {
+      factories.forEach(updateFactoryNumbers);
     }
 
     function updateFactoryNumbers(factoryName) {
       const factory = state.factories[factoryName];
       factory.fixedInside = String(factoryTotal(factoryName));
-      const calculated = numberValue(factory.insideFaults) + numberValue(factory.fixedInside) - numberValue(factory.yesterdayInside);
-      factory.newFaults = String(Math.max(0, calculated));
+      factory.newFaults = String(calculateNewFaults(factory));
       const card = getFactoryCard(factoryName);
       card.querySelector('[data-field="fixedInside"]').value = factory.fixedInside;
       card.querySelector('[data-field="newFaults"]').value = factory.newFaults;
       updateFactoryTotal(factoryName);
+    }
+
+    function calculateNewFaults(factory) {
+      const calculated = numberValue(factory.fixedInside) + numberValue(factory.insideFaults) - numberValue(factory.yesterdayInside);
+      return Math.max(0, calculated);
     }
 
     function parseTimeValue(hourValue, minuteValue) {
@@ -560,7 +616,9 @@
     }
 
     function factoryTotal(factoryName) {
-      return state.factories[factoryName].people.reduce((sum, person) => sum + personTotal(person), 0);
+      return state.people
+        .filter((person) => person.factory === factoryName)
+        .reduce((sum, person) => sum + personTotal(person), 0);
     }
 
     function updateFactoryTotal(factoryName) {
@@ -593,22 +651,12 @@
 
     function formatFactory(factoryName) {
       const factory = state.factories[factoryName];
-      const peopleWithWork = factory.people.filter(hasPersonWork);
-      const fullDay = peopleWithWork.filter((person) => shiftTitle(person) === T.fullDay);
-      const halfDay = peopleWithWork.filter((person) => shiftTitle(person) === T.halfDay);
       const lines = [
-        `${factoryName}${dateCode()}${T.reportSuffix}`,
-        formatMetric(T.newFaults.replace(T.auto, ""), factory.newFaults),
+        `-${factoryName}-`,
+        formatMetric(T.outputNewFaults, factory.newFaults),
         formatMetric(T.fixedInside, factory.fixedInside),
-        formatMetric(T.outsideFaults, factory.outsideFaults),
-        formatMetric("\u5ee0\u5167\u6545\u969c\u8eca\u8f1b\u7e3d\u6578", factory.insideFaults),
-        T.fullDay
+        `\u5ee0\u5167\u6545\u969c\u8eca\u7e3d\u6578: ${factory.insideFaults || ""}`
       ];
-      fullDay.forEach((person) => lines.push(formatPerson(person)));
-      lines.push(`${T.halfDay}:`);
-      halfDay.forEach((person) => lines.push(formatPerson(person)));
-      lines.push(`${T.repairTotal}${factoryTotal(factoryName)}${T.unit}`);
-      lines.push("-------------------------------");
       return lines.join("\n");
     }
 
@@ -631,679 +679,21 @@
     }
 
     function updateOutput() {
-      const lines = factories.map(formatFactory);
-      const achievements = formatAchievements();
-      lines.push(T.achievement + (state.achievementRate !== "" ? state.achievementRate : "") + "%");
-      achievements.forEach((line) => lines.push(line));
-      if ($("extraNotes").value.trim()) {
-        lines.push("--------------------------------");
-        lines.push($("extraNotes").value.trim());
-        lines.push("-------------------------------------");
-      }
-      $("output").value = lines.join("\n");
-    }
-
-    async function copyReport() {
-      try {
-        await navigator.clipboard.writeText($("output").value);
-        $("copyStatus").textContent = T.copied;
-      } catch {
-        $("output").select();
-        document.execCommand("copy");
-        $("copyStatus").textContent = T.copied;
-      }
-      window.setTimeout(() => { $("copyStatus").textContent = ""; }, 2500);
-    }
-
-    function fillSample() {
-      state.factories["\u5f8c\u9f8d"] = { ...state.factories["\u5f8c\u9f8d"], yesterdayInside: "9", fixedInside: "14", outsideFaults: "35", insideFaults: "7" };
-      state.factories["\u82d1\u88e1"] = { ...state.factories["\u82d1\u88e1"], yesterdayInside: "5", fixedInside: "9", outsideFaults: "21", insideFaults: "5" };
-      state.factories["\u982d\u4efd"] = { ...state.factories["\u982d\u4efd"], yesterdayInside: "8", fixedInside: "12", outsideFaults: "26", insideFaults: "6" };
-      state.factories["\u5f8c\u9f8d"].people[0] = { ...state.factories["\u5f8c\u9f8d"].people[0], bike20e: "8" };
-      state.factories["\u5f8c\u9f8d"].people[1] = { ...state.factories["\u5f8c\u9f8d"].people[1], bike20e: "6" };
-      state.factories["\u5f8c\u9f8d"].people[2] = { ...state.factories["\u5f8c\u9f8d"].people[2], note: T.electricParts };
-      state.factories["\u82d1\u88e1"].people[0] = { ...state.factories["\u82d1\u88e1"].people[0], bike20: "2", bike20e: "3" };
-      state.factories["\u82d1\u88e1"].people[1] = { ...state.factories["\u82d1\u88e1"].people[1], bike20: "1", bike20e: "2" };
-      state.factories["\u82d1\u88e1"].people[2] = { ...state.factories["\u82d1\u88e1"].people[2], bike20e: "4" };
-      state.factories["\u982d\u4efd"].people[0] = { ...state.factories["\u982d\u4efd"].people[0], bike20: "3" };
-      state.factories["\u982d\u4efd"].people[1] = { ...state.factories["\u982d\u4efd"].people[1], bike20: "2" };
-      state.factories["\u982d\u4efd"].people[2] = { ...state.factories["\u982d\u4efd"].people[2], bike20: "1", bike20e: "2" };
-      state.factories["\u982d\u4efd"].people[3] = { ...state.factories["\u982d\u4efd"].people[3], bike20: "2", bike20e: "2" };
-      state.achievements[0] = { name: "\u5b97\u749f", count: "29", hours: "2hr" };
-      state.achievements[1] = { name: "\u6b63\u658c", count: "36", hours: "8hr" };
-      renderAchievements();
-      updateAll();
-    }
-
-    init();
-  </script>
-</body>
-</html>
-<!doctype html>
-<html lang="zh-Hant">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>YouBike &#x5DE5;&#x91CF;&#x56DE;&#x5831;&#x7DB2;&#x9801;&#x7248;</title>
-  <style>
-    :root { --bg:#f4f6f8; --panel:#fff; --ink:#1d2730; --muted:#607080; --line:#d9e0e7; --accent:#0f7b6c; --soft:#e9f3f1; --readonly:#eef2f5; --danger:#b85c24; --danger-bg:#f5e8e4; }
-    * { box-sizing: border-box; }
-    body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font-family:"Microsoft JhengHei","Noto Sans TC",Arial,sans-serif; }
-    button,input,textarea { font:inherit; }
-    .app { width:min(1500px,100%); margin:0 auto; padding:clamp(12px,2.2vw,24px); }
-    .topbar { display:flex; justify-content:space-between; align-items:end; gap:20px; margin-bottom:20px; }
-    .eyebrow { margin:0 0 6px; color:var(--accent); font-weight:800; }
-    h1,h2,h3,h4,p { margin:0; }
-    h1 { font-size:clamp(22px,3.2vw,30px); }
-    h2 { font-size:clamp(18px,2.4vw,20px); }
-    h3 { font-size:clamp(17px,2.2vw,19px); }
-    h4 { font-size:16px; }
-    label { display:grid; gap:6px; color:var(--muted); font-size:clamp(13px,1.8vw,14px); font-weight:800; }
-    input,textarea { width:100%; min-height:40px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); padding:9px 10px; outline:none; font-size:16px; }
-    input[readonly] { background:var(--readonly); color:#394856; }
-    input:focus,textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(15,123,108,.13); }
-    textarea { resize:vertical; line-height:1.5; }
-    .date-box { display:grid; gap:6px; min-width:190px; }
-    .workspace { display:grid; grid-template-columns:minmax(0,1fr) minmax(390px,490px); gap:18px; align-items:start; }
-    .input-panel,.output-panel { min-width:0; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:clamp(12px,2vw,18px); }
-    .output-panel { position:sticky; top:16px; }
-    .section-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
-    .factory-list { display:grid; gap:14px; }
-    .card { border:1px solid var(--line); border-radius:8px; padding:16px; background:#fbfcfd; }
-    .factory-title { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
-    .factory-total { display:inline-flex; align-items:center; min-height:32px; padding:0 10px; border-radius:6px; background:var(--soft); color:#075f54; font-weight:800; }
-    .metric-grid { display:grid; grid-template-columns:repeat(5,minmax(120px,1fr)); gap:10px; overflow-x:auto; padding-bottom:2px; }
-    .people-block { margin-top:16px; overflow-x:auto; padding-bottom:2px; }
-    .people-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
-    .labels,.person-row,.achievement-row { display:grid; gap:8px; align-items:center; }
-    .labels { margin-bottom:6px; color:var(--muted); font-size:13px; font-weight:800; }
-    .person-cols { grid-template-columns:92px 46px 54px 46px 54px 62px 68px 76px minmax(126px,1fr) 34px; min-width:800px; }
-    .person-row input[data-person="startHour"],
-    .person-row input[data-person="endHour"],
-    .person-row select[data-person="startMinute"],
-    .person-row select[data-person="endMinute"] { font-size:14px; padding-left:6px; padding-right:6px; }
-    .achievement-cols { grid-template-columns:1fr .8fr .8fr .8fr 34px; }
-    .list { display:grid; gap:8px; }
-    .panel { margin-top:14px; }
-    .primary,.ghost,.icon,.remove { border:0; border-radius:6px; cursor:pointer; font-weight:800; }
-    .primary { min-width:86px; min-height:40px; background:var(--accent); color:#fff; }
-    .ghost { min-height:38px; padding:0 12px; background:#eef2f6; color:var(--ink); }
-    .icon { width:34px; height:34px; background:var(--accent); color:#fff; font-size:22px; line-height:1; }
-    .remove { width:34px; height:34px; background:var(--danger-bg); color:var(--danger); font-size:21px; line-height:1; }
-    #output { min-height:760px; font-family:"Microsoft JhengHei","Noto Sans TC",monospace; white-space:pre; font-size:15px; }
-    #copyStatus { min-height:22px; margin-top:8px; color:#075f54; font-size:14px; font-weight:800; }
-    @media (max-width:1240px) { .workspace { grid-template-columns:1fr; } .output-panel { position:static; } #output { min-height:560px; } }
-    @media (max-width:960px) { .metric-grid { grid-template-columns:1fr 1fr; } .achievement-row { grid-template-columns:1fr 1fr; padding:10px; border:1px solid var(--line); border-radius:8px; background:#fff; } .achievement-row .remove { width:100%; } }
-    @media (max-width:620px) { .topbar { align-items:stretch; flex-direction:column; } .metric-grid { grid-template-columns:repeat(5,132px); } .achievement-row { grid-template-columns:1fr; } #output { min-height:480px; font-size:14px; } }
-  </style>
-</head>
-<body>
-  <main class="app">
-    <header class="topbar">
-      <div>
-        <p class="eyebrow">YouBike Miaoli</p>
-        <h1 id="title"></h1>
-      </div>
-      <div class="date-box">
-        <label><span id="dateLabel"></span><input id="reportDate" type="date"></label>
-      </div>
-    </header>
-    <section class="workspace">
-      <div class="input-panel">
-        <div class="section-head">
-          <h2 id="dailyTitle"></h2>
-          <button id="saveState" class="icon" type="button" title="Save">&#128190;</button>
-        </div>
-        <div id="factoryForms" class="factory-list"></div>
-        <section class="card panel">
-          <div class="section-head">
-            <h2 id="achievementTitle"></h2>
-            <button id="addAchievement" class="icon" type="button">+</button>
-          </div>
-          <label style="margin-bottom:10px;"><span id="achievementRateLabel"></span><input id="achievementRate" type="number" min="0" max="100" step="0.1" placeholder="%"></label>
-          <div class="labels achievement-cols" id="achievementLabels"></div>
-          <div id="achievementRows" class="list"></div>
-        </section>
-        <section class="card panel">
-          <label><span id="extraLabel"></span><textarea id="extraNotes" rows="5"></textarea></label>
-        </section>
-      </div>
-      <aside class="output-panel">
-        <div class="section-head">
-          <h2 id="outputTitle"></h2>
-          <button id="copyOutput" class="primary" type="button"></button>
-        </div>
-        <textarea id="output" readonly spellcheck="false"></textarea>
-        <p id="copyStatus" aria-live="polite"></p>
-      </aside>
-    </section>
-  </main>
-
-  <script>
-    const T = {
-      title: "\u7dad\u4fee\u5de5\u91cf\u56de\u5831\u5de5\u5177",
-      date: "\u65e5\u671f",
-      daily: "\u6bcf\u65e5\u8cc7\u6599",
-      achievement: "\u82d7\u6817\u4e00\u7d1a\u9054\u6210\u7387",
-      achievementRate: "\u76ee\u524d\u9054\u6210\u7387",
-      extra: "\u81ea\u7531\u589e\u52a0\u4e8b\u9805",
-      output: "Line \u56de\u5831\u6587\u5b57",
-      copy: "\u8907\u88fd",
-      copied: "\u5df2\u8907\u88fd\uff0c\u53ef\u4ee5\u8cbc\u5230 Line\u3002",
-      saved: "\u5df2\u5b58\u6a94\uff0c\u4e0b\u6b21\u958b\u555f\u6703\u81ea\u52d5\u5e36\u56de\u3002",
-      factory: "\u5ee0",
-      yesterdayInside: "\u6628\u65e5\u5ee0\u5167\u5269\u9918",
-      insideFaults: "\u4eca\u65e5\u5ee0\u5167\u5269\u9918",
-      fixedInside: "\u4eca\u65e5\u5ee0\u5167\u5df2\u7dad\u4fee\u6578",
-      outsideFaults: "\u5ee0\u5916\u6545\u969c\u8eca\u8f1b\u7e3d\u6578",
-      newFaults: "\u81ea\u52d5\u65b0\u589e\u6545\u969c\u8eca\u6578",
-      peopleWork: "\u4eba\u54e1\u5de5\u91cf",
-      addPerson: "\u65b0\u589e\u4eba\u54e1",
-      clearWork: "\u6e05\u9664\u672c\u5ee0\u6240\u6709 2.0 / 2.0E \u7dad\u4fee\u6578",
-      name: "\u59d3\u540d",
-      time: "\u6642\u6bb5",
-      startHour: "\u958b\u59cb\u6642",
-      startMinute: "\u958b\u59cb\u5206",
-      endHour: "\u7d50\u675f\u6642",
-      endMinute: "\u7d50\u675f\u5206",
-      hours: "\u5de5\u6642",
-      note: "\u5099\u8a3b",
-      count: "\u6578\u91cf",
-      exampleHours: "\u4f8b\uff1a2hr",
-      auto: "\u81ea\u52d5",
-      total: "\u7e3d\u8a08",
-      unit: "\u53f0",
-      fullDay: "\u6574\u5929",
-      halfDay: "\u534a\u5929",
-      repairTotal: "\u7e3d\u8a08\u7dad\u4fee\u8eca\u8f1b\u6578",
-      reportSuffix: "\u7dad\u4fee\u5de5\u91cf\u56de\u5831\uff1a",
-      missingName: "\u672a\u586b\u59d3\u540d",
-      remove: "\u522a\u9664",
-      electricParts: "\u96fb\u6a5f\u5099\u54c1"
-    };
-    const STORAGE_KEY = "youbike-work-report-web-v2";
-
-    const factories = ["\u5f8c\u9f8d", "\u82d1\u88e1", "\u982d\u4efd"];
-    const defaultPeople = {
-      "\u5f8c\u9f8d": [
-        { name: "\u85b0\u5b09", startHour: "07", startMinute: "00", endHour: "16", endMinute: "00" },
-        { name: "\u4f69\u7487", startHour: "07", startMinute: "00", endHour: "16", endMinute: "00" },
-        { name: "\u5f65\u928d", startHour: "14", startMinute: "00", endHour: "16", endMinute: "30" }
-      ],
-      "\u82d1\u88e1": [
-        { name: "\u6b63\u5bcc", startHour: "14", startMinute: "30", endHour: "16", endMinute: "30" },
-        { name: "\u51a0\u5ef7", startHour: "14", startMinute: "30", endHour: "16", endMinute: "30" },
-        { name: "\u5fe0\u7d18", startHour: "14", startMinute: "30", endHour: "16", endMinute: "30" }
-      ],
-      "\u982d\u4efd": [
-        { name: "\u661f\u8c6a", startHour: "13", startMinute: "30", endHour: "15", endMinute: "30" },
-        { name: "\u99a5\u8c6a", startHour: "14", startMinute: "00", endHour: "16", endMinute: "30" },
-        { name: "\u5efa\u6c76", startHour: "13", startMinute: "30", endHour: "16", endMinute: "30" },
-        { name: "\u5b97\u8ed2", startHour: "13", startMinute: "00", endHour: "16", endMinute: "30" }
-      ]
-    };
-    const defaultAchievementPeople = ["\u5b97\u749f", "\u6b63\u658c"];
-
-    const state = { factories: {}, achievements: [], achievementRate: "", extraNotes: "" };
-    const $ = (id) => document.getElementById(id);
-
-    function initText() {
-      $("title").textContent = T.title;
-      $("dateLabel").textContent = T.date;
-      $("dailyTitle").textContent = T.daily;
-      $("achievementTitle").textContent = T.achievement;
-      $("achievementRateLabel").textContent = T.achievementRate;
-      $("extraLabel").textContent = T.extra;
-      $("outputTitle").textContent = T.output;
-      $("copyOutput").textContent = T.copy;
-      $("achievementLabels").innerHTML = `<span>${T.name}</span><span>${T.count}</span><span>${T.hours}</span><span></span><span></span>`;
-    }
-
-    function defaultFactory() {
-      return { yesterdayInside: "", newFaults: "", fixedInside: "", outsideFaults: "", insideFaults: "", people: [] };
-    }
-
-    function defaultPerson(values = {}) {
-      return normalizePerson({ name: "", startHour: "", startMinute: "", endHour: "", endMinute: "", hours: "", bike20: "", bike20e: "", note: "", ...values });
-    }
-
-    function normalizePerson(person) {
-      if (person.time && (!person.startHour || !person.endHour)) {
-        const match = String(person.time).match(/(\d{1,2})(\d{2})\D+(\d{1,2})(\d{2})/);
-        if (match) {
-          person.startHour = match[1].padStart(2, "0");
-          person.startMinute = match[2];
-          person.endHour = match[3].padStart(2, "0");
-          person.endMinute = match[4];
-        }
-      }
-      delete person.time;
-      return person;
-    }
-
-    function defaultAchievement(values = {}) {
-      return { name: "", count: "", hours: "", ...values };
-    }
-
-    function init() {
-      initText();
-      $("reportDate").value = toDateInput(new Date());
-      factories.forEach((name) => {
-        state.factories[name] = defaultFactory();
-        state.factories[name].people = defaultPeople[name].map((person) => defaultPerson(person));
-      });
-      state.achievements = defaultAchievementPeople.map((name) => defaultAchievement({ name }));
-      loadSavedState();
-      factories.forEach((name) => renderFactory(name));
-      renderAchievements();
-      syncStaticInputs();
-      bindEvents();
-      updateAll();
-    }
-
-    function bindEvents() {
-      $("factoryForms").addEventListener("input", handleFactoryInput);
-      $("factoryForms").addEventListener("click", handleFactoryClick);
-      $("achievementRows").addEventListener("input", handleAchievementInput);
-      $("achievementRows").addEventListener("click", handleAchievementClick);
-      $("reportDate").addEventListener("input", updateOutput);
-      $("extraNotes").addEventListener("input", () => {
-        state.extraNotes = $("extraNotes").value;
-        updateOutput();
-      });
-      $("achievementRate").addEventListener("input", () => {
-        state.achievementRate = $("achievementRate").value;
-        updateOutput();
-      });
-      $("copyOutput").addEventListener("click", copyReport);
-      $("saveState").addEventListener("click", saveState);
-      $("addAchievement").addEventListener("click", () => addAchievement());
-    }
-
-    function loadSavedState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const saved = JSON.parse(raw);
-        if (saved.reportDate) $("reportDate").value = saved.reportDate;
-        if (typeof saved.extraNotes === "string") state.extraNotes = saved.extraNotes;
-        else if (typeof saved.project === "string") state.extraNotes = saved.project;
-        if (typeof saved.achievementRate === "string") state.achievementRate = saved.achievementRate;
-        if (saved.factories) {
-          factories.forEach((name) => {
-            if (!saved.factories[name]) return;
-            state.factories[name] = {
-              ...defaultFactory(),
-              ...saved.factories[name],
-              people: (saved.factories[name].people || []).map((person) => defaultPerson(person))
-            };
-          });
-        }
-        if (Array.isArray(saved.achievements)) {
-          state.achievements = saved.achievements.map((person) => defaultAchievement(person));
-        }
-      } catch {
-        localStorage.removeItem(STORAGE_KEY);
-      }
-    }
-
-    function syncStaticInputs() {
-      $("extraNotes").value = state.extraNotes;
-      $("achievementRate").value = state.achievementRate;
-    }
-
-    function saveState() {
-      state.extraNotes = $("extraNotes").value;
-      state.achievementRate = $("achievementRate").value;
-      const data = {
-        reportDate: $("reportDate").value,
-        extraNotes: $("extraNotes").value,
-        achievementRate: $("achievementRate").value,
-        factories: state.factories,
-        achievements: state.achievements
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      $("copyStatus").textContent = T.saved;
-      window.setTimeout(() => { $("copyStatus").textContent = ""; }, 2500);
-    }
-
-    function toDateInput(date) {
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, "0");
-      const day = String(date.getDate()).padStart(2, "0");
-      return `${year}-${month}-${day}`;
-    }
-
-    function dateCode() {
-      if (!$("reportDate").value) return "";
-      const [, month, day] = $("reportDate").value.split("-");
-      return `${month}${day}`;
-    }
-
-    function renderFactory(name) {
-      const article = document.createElement("article");
-      article.className = "card";
-      article.dataset.factory = name;
-      article.innerHTML = `
-        <div class="factory-title">
-          <h3>${name}${T.factory}</h3>
-          <span class="factory-total">${T.total} 0 ${T.unit}</span>
-        </div>
-        <div class="metric-grid">
-          ${metricInput("yesterdayInside", T.yesterdayInside)}
-          ${metricInput("insideFaults", T.insideFaults)}
-          ${metricInput("fixedInside", T.fixedInside, true)}
-          ${metricInput("outsideFaults", T.outsideFaults)}
-          ${metricInput("newFaults", T.newFaults, true)}
-        </div>
-        <div class="people-block">
-          <div class="people-head">
-            <h4>${T.peopleWork}</h4>
-            <div>
-              <button class="icon clear-work" type="button" title="${T.clearWork}">\u21ba</button>
-              <button class="icon add-person" type="button" title="${T.addPerson}">+</button>
-            </div>
-          </div>
-          <div class="labels person-cols"><span>${T.name}</span><span>${T.startHour}</span><span>${T.startMinute}</span><span>${T.endHour}</span><span>${T.endMinute}</span><span>${T.hours}</span><span>2.0</span><span>2.0E</span><span>${T.note}</span><span></span></div>
-          <div class="people-list list"></div>
-        </div>
-      `;
-      $("factoryForms").appendChild(article);
-      renderPeople(name);
-    }
-
-    function metricInput(field, label, readonly = false) {
-      const readonlyAttrs = readonly ? 'readonly tabindex="-1"' : "";
-      return `<label>${label}<input data-field="${field}" type="number" min="0" inputmode="numeric" ${readonlyAttrs}></label>`;
-    }
-
-    function renderPeople(factoryName) {
-      const card = getFactoryCard(factoryName);
-      const list = card.querySelector(".people-list");
-      list.innerHTML = "";
-      state.factories[factoryName].people.forEach((person, index) => {
-        const row = document.createElement("div");
-        row.className = "person-row person-cols";
-        row.dataset.factory = factoryName;
-        row.dataset.index = String(index);
-        row.innerHTML = `
-          <input data-person="name" placeholder="${T.name}">
-          <input data-person="startHour" type="number" min="0" max="23" placeholder="07">
-          <select data-person="startMinute"><option value="00">00</option><option value="30">30</option></select>
-          <input data-person="endHour" type="number" min="0" max="23" placeholder="16">
-          <select data-person="endMinute"><option value="00">00</option><option value="30">30</option></select>
-          <input data-person="hours" readonly tabindex="-1" placeholder="${T.auto}">
-          <input data-person="bike20" type="number" min="0" placeholder="2.0">
-          <input data-person="bike20e" type="number" min="0" placeholder="2.0E">
-          <input data-person="note" placeholder="${T.note}">
-          <button class="remove remove-person" type="button" title="${T.remove}">x</button>
-        `;
-        syncPersonRow(row, person);
-        list.appendChild(row);
-      });
-      updateFactoryTotal(factoryName);
-    }
-
-    function syncPersonRow(row, person) {
-      Object.entries(person).forEach(([key, value]) => {
-        const input = row.querySelector(`[data-person="${key}"]`);
-        if (input) input.value = value;
-      });
-    }
-
-    function renderAchievements() {
-      $("achievementRows").innerHTML = "";
-      state.achievements.forEach((person, index) => {
-        const row = document.createElement("div");
-        row.className = "achievement-row achievement-cols";
-        row.dataset.index = String(index);
-        row.innerHTML = `
-          <input data-achievement="name" placeholder="${T.name}">
-          <input data-achievement="count" type="number" min="0" placeholder="${T.count}">
-          <input data-achievement="hours" placeholder="${T.exampleHours}">
-          <span></span>
-          <button class="remove remove-achievement" type="button" title="${T.remove}">x</button>
-        `;
-        Object.entries(person).forEach(([key, value]) => {
-          const input = row.querySelector(`[data-achievement="${key}"]`);
-          if (input) input.value = value;
-        });
-        $("achievementRows").appendChild(row);
-      });
-    }
-
-    function getFactoryCard(factoryName) {
-      return document.querySelector(`[data-factory="${factoryName}"]`);
-    }
-
-    function addPerson(factoryName, values = {}) {
-      state.factories[factoryName].people.push(defaultPerson(values));
-      renderPeople(factoryName);
-      updateOutput();
-    }
-
-    function addAchievement(values = {}) {
-      state.achievements.push(defaultAchievement(values));
-      renderAchievements();
-      updateOutput();
-    }
-
-    function handleFactoryInput(event) {
-      const card = event.target.closest(".card");
-      if (!card || !card.dataset.factory) return;
-      const factoryName = card.dataset.factory;
-      const field = event.target.dataset.field;
-      const personField = event.target.dataset.person;
-
-      if (field && field !== "newFaults") {
-        state.factories[factoryName][field] = event.target.value;
-        updateFactoryNumbers(factoryName);
-      }
-
-      if (personField) {
-        const row = event.target.closest(".person-row");
-        const person = state.factories[factoryName].people[Number(row.dataset.index)];
-        person[personField] = event.target.value;
-        if (["startHour", "startMinute", "endHour", "endMinute"].includes(personField)) {
-          person.hours = calculateWorkHours(person);
-          syncPersonRow(row, person);
-        }
-      }
-
-      updateFactoryNumbers(factoryName);
-      updateOutput();
-    }
-
-    function handleFactoryClick(event) {
-      const addButton = event.target.closest(".add-person");
-      const clearButton = event.target.closest(".clear-work");
-      const removeButton = event.target.closest(".remove-person");
-      if (addButton) addPerson(event.target.closest(".card").dataset.factory);
-      if (clearButton) {
-        const factoryName = event.target.closest(".card").dataset.factory;
-        state.factories[factoryName].people.forEach((person) => {
-          person.bike20 = "";
-          person.bike20e = "";
-        });
-        renderPeople(factoryName);
-        updateFactoryNumbers(factoryName);
-        updateOutput();
-      }
-      if (removeButton) {
-        const row = event.target.closest(".person-row");
-        state.factories[row.dataset.factory].people.splice(Number(row.dataset.index), 1);
-        renderPeople(row.dataset.factory);
-        updateFactoryNumbers(row.dataset.factory);
-        updateOutput();
-      }
-    }
-
-    function handleAchievementInput(event) {
-      const row = event.target.closest(".achievement-row");
-      if (!row) return;
-      const field = event.target.dataset.achievement;
-      const person = state.achievements[Number(row.dataset.index)];
-      person[field] = field === "hours" ? normalizeAchievementHours(event.target.value) : event.target.value;
-      if (field === "hours") event.target.value = person[field];
-      updateOutput();
-    }
-
-    function handleAchievementClick(event) {
-      const removeButton = event.target.closest(".remove-achievement");
-      if (!removeButton) return;
-      const row = event.target.closest(".achievement-row");
-      state.achievements.splice(Number(row.dataset.index), 1);
-      renderAchievements();
-      updateOutput();
-    }
-
-    function updateAll() {
-      factories.forEach((factoryName) => {
-        syncFactoryInputs(factoryName);
-        updateFactoryNumbers(factoryName);
-        state.factories[factoryName].people.forEach((person) => {
-          person.hours = calculateWorkHours(person);
-        });
-        renderPeople(factoryName);
-      });
-      updateOutput();
-    }
-
-    function syncFactoryInputs(factoryName) {
-      const card = getFactoryCard(factoryName);
-      const factory = state.factories[factoryName];
-      ["yesterdayInside", "newFaults", "fixedInside", "outsideFaults", "insideFaults"].forEach((field) => {
-        card.querySelector(`[data-field="${field}"]`).value = factory[field];
-      });
-    }
-
-    function updateFactoryNumbers(factoryName) {
-      const factory = state.factories[factoryName];
-      factory.fixedInside = String(factoryTotal(factoryName));
-      const calculated = numberValue(factory.insideFaults) + numberValue(factory.fixedInside) - numberValue(factory.yesterdayInside);
-      factory.newFaults = String(Math.max(0, calculated));
-      const card = getFactoryCard(factoryName);
-      card.querySelector('[data-field="fixedInside"]').value = factory.fixedInside;
-      card.querySelector('[data-field="newFaults"]').value = factory.newFaults;
-      updateFactoryTotal(factoryName);
-    }
-
-    function parseTimeValue(hourValue, minuteValue) {
-      if (hourValue === "" || minuteValue === "") return null;
-      const hours = Number(hourValue);
-      const minutes = Number(minuteValue);
-      if (hours > 23 || minutes > 59) return null;
-      if (hours < 0 || minutes < 0) return null;
-      return hours * 60 + minutes;
-    }
-
-    function calculateWorkHours(person) {
-      const start = parseTimeValue(person.startHour, person.startMinute);
-      const end = parseTimeValue(person.endHour, person.endMinute);
-      if (start === null || end === null || end <= start) return "";
-      let minutes = end - start;
-      const breakStart = 12 * 60;
-      const breakEnd = 13 * 60;
-      const overlap = Math.max(0, Math.min(end, breakEnd) - Math.max(start, breakStart));
-      minutes -= overlap;
-      if (minutes <= 0) return "";
-      const hours = minutes / 60;
-      return Number.isInteger(hours) ? String(hours) : String(Math.round(hours * 10) / 10);
-    }
-
-    function numberValue(value) {
-      const parsed = Number(value);
-      return Number.isFinite(parsed) ? parsed : 0;
-    }
-
-    function personTotal(person) {
-      return numberValue(person.bike20) + numberValue(person.bike20e);
-    }
-
-    function hasPersonWork(person) {
-      return personTotal(person) > 0 || person.note.trim() !== "";
-    }
-
-    function factoryTotal(factoryName) {
-      return state.factories[factoryName].people.reduce((sum, person) => sum + personTotal(person), 0);
-    }
-
-    function updateFactoryTotal(factoryName) {
-      getFactoryCard(factoryName).querySelector(".factory-total").textContent = `${T.total} ${factoryTotal(factoryName)} ${T.unit}`;
-    }
-
-    function shiftTitle(person) {
-      const hours = Number(person.hours);
-      return Number.isFinite(hours) && hours > 4 ? T.fullDay : T.halfDay;
-    }
-
-    function formatTime(person) {
-      if ([person.startHour, person.startMinute, person.endHour, person.endMinute].some((value) => value === "")) return "";
-      return `${String(person.startHour).padStart(2, "0")}${String(person.startMinute).padStart(2, "0")}-${String(person.endHour).padStart(2, "0")}${String(person.endMinute).padStart(2, "0")}`;
-    }
-
-    function formatPerson(person) {
-      const pieces = [];
-      if (person.bike20 !== "") pieces.push(`2.0:${person.bike20}${T.unit}`);
-      if (person.bike20e !== "") pieces.push(`2.0E:${person.bike20e}${T.unit}`);
-      if (person.note.trim()) pieces.push(person.note.trim());
-      const detail = pieces.length ? `(${pieces.join("")}\uff09` : "";
-      const hours = person.hours !== "" ? `(${person.hours}H)` : "";
-      return `${person.name || T.missingName}\uff1a${formatTime(person)}${hours}${detail}`;
-    }
-
-    function formatMetric(label, value) {
-      return `${label}: ${value || ""}`;
-    }
-
-    function formatFactory(factoryName) {
-      const factory = state.factories[factoryName];
-      const peopleWithWork = factory.people.filter(hasPersonWork);
-      const fullDay = peopleWithWork.filter((person) => shiftTitle(person) === T.fullDay);
-      const halfDay = peopleWithWork.filter((person) => shiftTitle(person) === T.halfDay);
       const lines = [
-        `${factoryName}${dateCode()}${T.reportSuffix}`,
-        formatMetric(T.newFaults.replace(T.auto, ""), factory.newFaults),
-        formatMetric(T.fixedInside, factory.fixedInside),
-        formatMetric(T.outsideFaults, factory.outsideFaults),
-        formatMetric("\u5ee0\u5167\u6545\u969c\u8eca\u8f1b\u7e3d\u6578", factory.insideFaults),
-        T.fullDay
+        dateCode(),
+        formatMetric(T.outsideFaults, state.outsideFaults),
+        ...factories.map(formatFactory),
+        "--------------------------",
+        T.repairReport
       ];
-      fullDay.forEach((person) => lines.push(formatPerson(person)));
-      lines.push(`${T.halfDay}:`);
-      halfDay.forEach((person) => lines.push(formatPerson(person)));
-      lines.push(`${T.repairTotal}${factoryTotal(factoryName)}${T.unit}`);
-      lines.push("-------------------------------");
-      return lines.join("\n");
-    }
-
-    function formatAchievements() {
-      return state.achievements
-        .filter((person) => person.name.trim() && person.count !== "")
-        .map((person) => {
-          const hoursValue = normalizeAchievementHours(person.hours);
-          const hours = hoursValue ? ` (${hoursValue})` : "";
-          return `${person.name.trim()}: ${person.count}/${person.count}${hours}`;
-        });
-    }
-
-    function normalizeAchievementHours(value) {
-      const text = String(value || "").trim();
-      if (!text) return "";
-      const numberOnly = text.match(/^(\d+(?:\.\d+)?)$/);
-      if (numberOnly) return `${numberOnly[1]}hr`;
-      return text;
-    }
-
-    function updateOutput() {
-      const lines = factories.map(formatFactory);
+      state.people.filter(hasPersonWork).forEach((person) => lines.push(formatPerson(person)));
+      lines.push("--------------------------");
       const achievements = formatAchievements();
       lines.push(T.achievement + (state.achievementRate !== "" ? state.achievementRate : "") + "%");
       achievements.forEach((line) => lines.push(line));
+      lines.push("-------------------------------");
       if ($("extraNotes").value.trim()) {
-        lines.push("--------------------------------");
         lines.push($("extraNotes").value.trim());
-        lines.push("-------------------------------------");
       }
       $("output").value = lines.join("\n");
     }
